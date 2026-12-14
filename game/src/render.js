@@ -6,7 +6,7 @@
 
 import { REGIONS, tileById, rngFrom } from './world.js';
 import { RUN_EVENTS, gearNames } from './state.js';
-import { heroHeadline, bestOption } from './pricing.js';
+import { heroHeadline, longestOption } from './pricing.js';
 import { drawWorld, drawForeground } from './scenery.js';
 
 export const W = 1280, H = 720;
@@ -204,36 +204,45 @@ function drawBottom(ctx, run, audit) {
 function drawEncounterPanel(ctx, run) {
   const x = 800, y = 114, w = 456, h = 466;
   panel(ctx, x, y, w, h);
-  text(ctx, 'QUEST · ' + run.quest.name.toUpperCase(), x + 16, y + 30, 17, RED, 800);
-  const clueEnd = wrap(ctx, run.quest.clue, x + 16, y + 54, w - 32, 14.5, INK, 600, 19);
-  const best = bestOption(run.encounter);
-  let oy = clueEnd + 26;
-  text(ctx, 'EVERY FOE IS A DOMINO — PRICE THE FALL:', x + 16, oy, 15, INK, 800);
-  oy += 12;
-  for (const o of run.encounter) {
-    const isBest = best && o.key === best.key;
-    rr(ctx, x + 14, oy, w - 28, 48, 10);
-    ctx.fillStyle = isBest ? '#ffe1a8' : '#fff8e6'; ctx.fill();
-    ctx.strokeStyle = isBest ? RED : '#c9a05e'; ctx.lineWidth = isBest ? 3 : 1.8; ctx.stroke();
-    ctx.fillStyle = isBest ? RED : INK;
-    ctx.beginPath(); ctx.arc(x + 38, oy + 24, 15, 0, 7); ctx.fill();
-    text(ctx, o.key, x + 38, oy + 31, 17, '#fff', 800, 'center');
-    text(ctx, o.title, x + 64, oy + 21, 15.5, INK, 800);
-    text(ctx, o.price, x + w - 26, oy + 21, 15.5, RED, 800, 'right');
-    text(ctx, (o.linkCount ? o.linkCount + '-link · ' : '') + o.consequence +
-      (o.minaDamage ? ' · Mina-' + o.minaDamage : ' · Mina safe'),
-      x + 64, oy + 40, 13, '#6b3a14', 600);
-    if (isBest) text(ctx, 'BEST', x + w - 26, oy + 40, 12, RED, 800, 'right');
-    oy += 53;
+  text(ctx, 'QUEST · ' + run.quest.name.toUpperCase(), x + 16, y + 28, 16, RED, 800);
+  const clueEnd = wrap(ctx, run.quest.clue, x + 16, y + 48, w - 32, 13, INK, 600, 16.5);
+  // Foe intent now -> then for the three priced foes. Toppling a foe first
+  // cancels its intent; standing foes land their "then" next turn.
+  let iy = clueEnd + 24;
+  text(ctx, 'FOE INTENT now → then · topple first cancels it', x + 16, iy, 13.5, RED, 800);
+  const intents = (run.encounter[0].intents || []).slice(0, 3);
+  for (const it of intents) {
+    iy += 17;
+    text(ctx, it.glyph, x + 16, iy, 13, RED, 800);
+    text(ctx, it.name.replace(/^(Crag|Oil|Old|Shrine|Pass|Red) /, '') +
+      ': now ' + it.now + ' → then ' + it.then, x + 34, iy, 12.5, INK, 700);
   }
-  text(ctx, 'MINA, your guide · ' + run.mina.hp + '/' + run.mina.maxHp + 'hp — @ shields her',
-    x + 16, oy + 14, 14.5, TEAL, 800);
-  const gearLine = 'Gear: ' + gearNames(run.gearIds).join(' · ') + ' — gates danger. ' +
-    'FALL bank ' + run.bank + ': trap 4, rescue Mina 6.';
-  // A long gear list wraps to a third line that spills past the panel's
-  // bottom edge; step the size down so it always fits in two lines.
-  const gearSize = gearLine.length > 100 ? 12 : 13.5;
-  wrap(ctx, gearLine, x + 16, oy + 36, w - 32, gearSize, INK, 600, gearSize + 4.5);
+  let oy = iy + 22;
+  text(ctx, 'PRICE THE FALL — no answer is free:', x + 16, oy, 14.5, INK, 800);
+  oy += 10;
+  const tagColors = { 'LONGEST': RED, 'SAFEST NOW': GREEN, 'CHEAPEST': TEAL,
+    'GEAR PRICE': '#7b4a9e', 'NO DOMINO': '#6b3a14', 'SET A TRAP': '#6b3a14' };
+  for (const o of run.encounter) {
+    rr(ctx, x + 14, oy, w - 28, 42, 10);
+    ctx.fillStyle = '#fff8e6'; ctx.fill();
+    ctx.strokeStyle = '#c9a05e'; ctx.lineWidth = 1.8; ctx.stroke();
+    ctx.fillStyle = INK;
+    ctx.beginPath(); ctx.arc(x + 37, oy + 21, 14, 0, 7); ctx.fill();
+    text(ctx, o.key, x + 37, oy + 28, 16, '#fff', 800, 'center');
+    text(ctx, o.title, x + 60, oy + 19, 13.5, INK, 800);
+    text(ctx, o.price, x + w - 26, oy + 19, 13, RED, 800, 'right');
+    text(ctx, (o.linkCount ? o.linkCount + '-link · ' : '') + o.consequence,
+      x + 60, oy + 36, 12, '#6b3a14', 600);
+    if (o.tag) text(ctx, o.tag, x + w - 26, oy + 36, 11.5, tagColors[o.tag] || RED, 800, 'right');
+    oy += 46;
+  }
+  text(ctx, 'MINA ' + run.mina.hp + '/' + run.mina.maxHp + 'hp · FALL bank ' +
+    run.bank + ' · rescue 6 · wedge 5', x + 16, oy + 16, 14, TEAL, 800);
+  const gearFull = 'Gear: ' + gearNames(run.gearIds).join(' · ') + ' — spendable in D.';
+  const gearLine = gearFull.length > 64
+    ? 'Gear: ' + run.gearIds.join(' · ') + ' — D spends sand.'
+    : gearFull;
+  text(ctx, gearLine, x + 16, oy + 36, 12.5, INK, 600);
 }
 
 // Return scene side panel: before -> after, the pass rewritten by your chains.
@@ -294,7 +303,7 @@ function drawTrophyPanel(ctx, run) {
 }
 
 const AUDIT = (run) => 'seed ' + run.seed + ' · 9 regions · 12 foes · 10 gear · 6 chain tiles · ' +
-  '24/24 checks pass · original ASCII art, drawn in code · arrows move · A-E price · R restart';
+  '32/32 checks pass · original ASCII art, drawn in code · arrows move · A-E price · R restart';
 
 export function renderScene(ctx, run) {
   drawWorld(ctx, run.seed);
@@ -302,12 +311,12 @@ export function renderScene(ctx, run) {
   let headline, sub, links = null, labels = [];
   if (scene === 'cover') {
     headline = heroHeadline(run.encounter, 7);
-    sub = 'Every foe is a domino: topple one, the chain falls 1-2-3-4 and rewrites the pass. @ shields Mina.';
-    links = bestOption(run.encounter).links;
+    sub = 'The longest chain backwashes Mina-3 and buries the old road. B is safest now, C cheapest, D spends the Sand Pouch.';
+    links = longestOption(run.encounter).links;
   } else if (scene === 'climax') {
     headline = heroHeadline(run.encounter, 9);
-    sub = 'Region 9, the Summit Shrine: the beast stands on a powder keg. One priced fall ends the quest.';
-    links = bestOption(run.encounter).links;
+    sub = 'The bear chain seals the road; backwash Mina-2 through her shield. B/C spare her now — the bear intent stays pending.';
+    links = longestOption(run.encounter).links;
   } else if (scene === 'return') {
     headline = 'OLD ROAD SEALED — NEW ROAD OPEN';
     sub = 'The pass you return through is the pass your dominoes built. Mina knows the new way home.';
@@ -340,7 +349,7 @@ export function renderPlay(ctx, run) {
   } else if (run.encounter) {
     headline = heroHeadline(run.encounter, Math.min(9, run.region + 3));
     sub = 'Price the fall: A-E. The numbered chain is drawn on the map before you push.';
-    links = bestOption(run.encounter).links;
+    links = longestOption(run.encounter).links;
   } else {
     const r = run.pass.regions[run.region - 1];
     headline = 'REGION ' + r.n + ' · ' + r.name.toUpperCase() + ' — EVERY FOE IS A DOMINO';

@@ -15,19 +15,26 @@ Death ends the run.
 **Every foe is a domino.** In every ordinary encounter, three foes stand on
 chain tiles — scree slope, toll bell, cracked ice, rope anchor, oil slick,
 powder keg. Each answer A–E is priced before you choose, by running the real
-chain engine: `foe-21 you-0 bank+7`, the number of links (drawn 1-2-3-4 with
-arrows on the map), and what the last link does to the road — a gate opens, the
-old road seals, broken ice bridges the river. Toppling the middle foe buys a
-shorter, cheaper chain with a different road consequence: that difference is
-the tactical choice. FALL points bank from every fall; spend 4 to rig a tile
-as a trap, 6 to rescue Mina, 5 to wedge a sealed road open. `@` shields Mina
-by standing between her and the falling chain.
+chain engine: `foe-21 you-0 mina-3 bank+7`, the number of links (drawn 1-2-3-4
+with arrows on the map), and what the last link does to the road. No answer is
+free, and none is labelled best — each carries its trade-off tag. The LONGEST
+chain starts on scree or a keg, and its backwash runs back down the road to
+Mina (`mina-3`; her shield halves it, `@` beside her blocks it) and buries the
+old road, a 5-FALL wedge on the return. SAFEST NOW starts mid-chain on the
+bell: Mina untouched, medium bank, but the first foe still stands. CHEAPEST
+topples the last foe: the gate opens for the smallest bank and no wedge.
+GEAR PRICE spends the Sand Pouch inside the longest chain — grit stops the
+backwash, Mina safe, bank-1, pouch gone for the run. Every foe shows intent
+`now → then`: topple a foe first and its intent is cancelled; foes the chain
+fells lose their `then`; standing foes land their `then` next turn unless
+they fall first. FALL points bank from every fall; spend 6 to rescue Mina,
+5 to wedge a sealed road open (with no pouch to spend, D rigs a trap for 4).
 
 Gear found in the pass gates named dangers: Rope Cleats stop scree and ice
 sliding you, the Bell Muffler stops the toll bell calling foes, the Sand Pouch
-stops oil spreading, Mina's Shield halves her chain damage, and six more.
-On the way back, the pass is the one your dominoes built: old roads sealed,
-new roads open.
+stops oil spreading — or is spent to grit a backwash safe — Mina's Shield
+halves her chain damage, and six more. On the way back, the pass is the one
+your dominoes built: old roads sealed, new roads open.
 
 ## Play
 
@@ -51,7 +58,9 @@ Score is one ledger, shown in every frame:
 - `game/src/chain.js` — the domino engine: a foe falls on a tile, the tile
   fires, the fire travels in the fall direction, links numbered, the last
   link rewrites the road. Pure and testable.
-- `game/src/pricing.js` — five priced answers A–E per encounter, hero headline.
+- `game/src/pricing.js` — five priced answers A–E per encounter with trade-off
+  tags (LONGEST / SAFEST NOW / CHEAPEST / GEAR PRICE), foe intent now→then,
+  hero headline with the full price.
 - `game/src/state.js` — one run: @, Mina, HP, gear, FALL bank, score ledger,
   movement, encounters, the four story scenes.
 - `game/src/render.js` — the red-rock canyon at noon: white summit band,
@@ -62,8 +71,9 @@ Score is one ledger, shown in every frame:
 - `main.ts` — hand-in: copies `game/` + `screenshots/` to
   `MAKEFUN_OUTPUT_DIR` (fallback `OUT_DIR`) and writes `dossier.json` with
   make.fun's vendored library in `vendor/makefun-game.ts`, unchanged.
-- `tests/chain.test.mjs` — 24 checks: every tile kind, fall direction, Mina
-  shielding, gear pricing, ledger arithmetic, priced fall = ledger event.
+- `tests/chain.test.mjs` — 32 checks: every tile kind, fall direction, Mina
+  shielding, backwash pricing, gear spends, intent cancel/pending, trade-off
+  tags, ledger arithmetic, priced fall = ledger event.
   Run `node tests/chain.test.mjs`.
 
 ## Art credit

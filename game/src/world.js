@@ -36,18 +36,30 @@ export const REGIONS = [
 // Twelve foe kinds. intent is what the foe is about to do — shown on screen,
 // so an ordinary encounter is a priced choice, never a dice roll in the dark.
 export const FOES = [
-  { id: 'ram',    glyph: 'R', name: 'Crag Ram',      hp: 11, intent: 'charges downhill in 1 turn',  weight: 3 },
-  { id: 'goat',   glyph: 'g', name: 'Scree Goat',    hp: 6,  intent: 'kicks loose stone at Mina',   weight: 1 },
-  { id: 'marmot', glyph: 'm', name: 'Powder Marmot', hp: 4,  intent: 'gnaws the nearest keg fuse',  weight: 1 },
-  { id: 'lynx',   glyph: 'L', name: 'Red Lynx',      hp: 9,  intent: 'circles toward Mina',         weight: 2 },
-  { id: 'boar',   glyph: 'B', name: 'Oil Boar',      hp: 10, intent: 'roots up the oil slick',      weight: 2 },
-  { id: 'crow',   glyph: 'c', name: 'Bell Crow',     hp: 5,  intent: 'will ring the toll bell',     weight: 1 },
-  { id: 'wolf',   glyph: 'W', name: 'Pass Wolf',     hp: 8,  intent: 'lunges at the weakest',       weight: 2 },
-  { id: 'ibex',   glyph: 'I', name: 'Old Ibex',      hp: 12, intent: 'holds the gate, unmoving',    weight: 3 },
-  { id: 'fox',    glyph: 'f', name: 'Ash Fox',       hp: 6,  intent: 'darts for your pack',         weight: 1 },
-  { id: 'bear',   glyph: 'U', name: 'Shrine Bear',   hp: 16, intent: 'rises on hind legs',          weight: 4 },
-  { id: 'snake',  glyph: 's', name: 'Ice Snake',     hp: 5,  intent: 'slides under the ice',        weight: 1 },
-  { id: 'mule',   glyph: 'M', name: 'Feral Mule',    hp: 9,  intent: 'backs toward the rope anchor', weight: 2 },
+  { id: 'ram',    glyph: 'R', name: 'Crag Ram',      hp: 11, intent: 'charges downhill in 1 turn',  weight: 3,
+    now: 'charges downhill', then: '@-3', thenEffect: { target: 'you', amount: 3 } },
+  { id: 'goat',   glyph: 'g', name: 'Scree Goat',    hp: 6,  intent: 'kicks loose stone at Mina',   weight: 1,
+    now: 'kicks loose stone', then: 'Mina-2', thenEffect: { target: 'mina', amount: 2 } },
+  { id: 'marmot', glyph: 'm', name: 'Powder Marmot', hp: 4,  intent: 'gnaws the nearest keg fuse',  weight: 1,
+    now: 'gnaws the keg fuse', then: 'Mina-3', thenEffect: { target: 'mina', amount: 3 } },
+  { id: 'lynx',   glyph: 'L', name: 'Red Lynx',      hp: 9,  intent: 'circles toward Mina',         weight: 2,
+    now: 'circles toward Mina', then: 'Mina-3', thenEffect: { target: 'mina', amount: 3 } },
+  { id: 'boar',   glyph: 'B', name: 'Oil Boar',      hp: 10, intent: 'roots up the oil slick',      weight: 2,
+    now: 'roots up the oil', then: 'bank-2', thenEffect: { target: 'bank', amount: 2 } },
+  { id: 'crow',   glyph: 'c', name: 'Bell Crow',     hp: 5,  intent: 'will ring the toll bell',     weight: 1,
+    now: 'hops to the bell', then: 'bank-2', thenEffect: { target: 'bank', amount: 2 } },
+  { id: 'wolf',   glyph: 'W', name: 'Pass Wolf',     hp: 8,  intent: 'lunges at the weakest',       weight: 2,
+    now: 'lunges low', then: 'weakest-3', thenEffect: { target: 'weakest', amount: 3 } },
+  { id: 'ibex',   glyph: 'I', name: 'Old Ibex',      hp: 12, intent: 'holds the gate, unmoving',    weight: 3,
+    now: 'holds the gate', then: 'gate shut', thenEffect: { target: 'gate', amount: 0 } },
+  { id: 'fox',    glyph: 'f', name: 'Ash Fox',       hp: 6,  intent: 'darts for your pack',         weight: 1,
+    now: 'darts for your pack', then: 'bank-2', thenEffect: { target: 'bank', amount: 2 } },
+  { id: 'bear',   glyph: 'U', name: 'Shrine Bear',   hp: 16, intent: 'rises on hind legs',          weight: 4,
+    now: 'rises on hind legs', then: 'Mina-4', thenEffect: { target: 'mina', amount: 4 } },
+  { id: 'snake',  glyph: 's', name: 'Ice Snake',     hp: 5,  intent: 'slides under the ice',        weight: 1,
+    now: 'slides under ice', then: '@-2', thenEffect: { target: 'you', amount: 2 } },
+  { id: 'mule',   glyph: 'M', name: 'Feral Mule',    hp: 9,  intent: 'backs toward the rope anchor', weight: 2,
+    now: 'backs to the anchor', then: '@-2', thenEffect: { target: 'you', amount: 2 } },
 ];
 export const foeById = (id) => FOES.find((f) => f.id === id);
 
@@ -150,14 +162,16 @@ export function generateRegion(seedText, regionN) {
     const kind = pool[(hashSeed(seedText + regionN + ':' + i) + i * 3) % pool.length];
     foes.push({
       id: 'foe-' + regionN + '-' + i, kind: kind.id, name: kind.name, glyph: kind.glyph,
-      hp: kind.hp, maxHp: kind.hp, intent: kind.intent, weight: kind.weight,
+      hp: kind.hp, maxHp: kind.hp, intent: kind.intent, now: kind.now, then: kind.then,
+      thenEffect: kind.thenEffect, weight: kind.weight,
       x: tile.x, y: tile.y, alive: true,
     });
   }
   if (regionN === 9) {
     const bear = foeById('bear');
     foes[2] = { id: 'foe-9-bear', kind: 'bear', name: bear.name, glyph: bear.glyph,
-      hp: bear.hp, maxHp: bear.hp, intent: bear.intent, weight: bear.weight,
+      hp: bear.hp, maxHp: bear.hp, intent: bear.intent, now: bear.now, then: bear.then,
+      thenEffect: bear.thenEffect, weight: bear.weight,
       x: tiles[4].x, y: tiles[4].y, alive: true };
   }
   // One gear piece per region, on the road's shoulder.

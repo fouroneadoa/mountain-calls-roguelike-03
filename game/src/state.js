@@ -3,7 +3,7 @@
 // single source of every number on screen: SCORE = QUEST + FOES + CHAIN +
 // GEAR + FALL BANKED, and each scene is a cumulative snapshot of one run.
 
-import { generatePass, gearById } from './world.js';
+import { generatePass, gearById, foeById } from './world.js';
 import { resolveChain, spendFall } from './chain.js';
 import { priceEncounter } from './pricing.js';
 
@@ -51,7 +51,7 @@ export const SCENES = {
              headlineGate: 7 },
   climax:  { region: 9, events: 6, heroHp: 11, minaHp: 9,  gearIds: ['cleats', 'sand', 'hook', 'shield'],
              headlineGate: 9 },
-  return:  { region: 5, events: 7, heroHp: 11, minaHp: 9,  gearIds: ['cleats', 'sand', 'hook', 'shield'],
+  return:  { region: 5, events: 7, heroHp: 11, minaHp: 7,  gearIds: ['cleats', 'sand', 'hook', 'shield'],
              headlineGate: 5 },
   trophy:  { region: 1, events: 8, heroHp: 11, minaHp: 12, gearIds: ['cleats', 'sand', 'hook', 'shield', 'wedge'],
              headlineGate: 1 },
@@ -66,6 +66,7 @@ export function newRun(seedText) {
     gearIds: [], bank: 0, ledger: { quest: 0, foes: 0, chain: 0, gear: 0, fall: 0, links: 0, total: 0 },
     log: ['Mina: "Every foe up here is standing on a domino. Price the fall before you push."'],
     encounter: null, lastChain: null, over: false, outcome: '', returned: false,
+    pendingIntents: [],
     sealedRoads: [], openedRoads: [],
   };
 }
@@ -86,6 +87,36 @@ export function maybeEncounter(run) {
   return run.encounter;
 }
 
+
+// Standing foes keep their intent: "now" happened when you chose, "then"
+// lands after your NEXT action — unless that action topples the foe first,
+// which cancels it. Bank intents eat the FALL bank; weakest hits whoever
+// has less HP. This is the engine behind the pending line in every price.
+function resolvePending(run, cancelledFoeId) {
+  const due = run.pendingIntents || [];
+  run.pendingIntents = [];
+  for (const p of due) {
+    if (p.foeId === cancelledFoeId) continue;
+    const region = run.pass.regions[p.region - 1];
+    const foe = region.foes.find((f) => f.id === p.foeId);
+    if (!foe || !foe.alive || !p.thenEffect) continue;
+    const e = p.thenEffect;
+    if (e.target === 'you') run.hero.hp -= e.amount;
+    else if (e.target === 'mina') run.mina.hp -= e.amount;
+    else if (e.target === 'bank') run.bank = Math.max(0, run.bank - e.amount);
+    else if (e.target === 'weakest') {
+      if (run.mina.hp <= run.hero.hp) run.mina.hp -= e.amount;
+      else run.hero.hp -= e.amount;
+    }
+    run.log.push(foe.name + ' intent lands: then ' + p.then + '.');
+  }
+}
+function queuePending(run, option) {
+  run.pendingIntents = (option.intents || [])
+    .filter((i) => i.status === 'pending')
+    .map((i) => ({ foeId: i.foeId, region: run.region, then: i.then, thenEffect: i.thenEffect }));
+}
+
 // Apply a priced answer. The engine re-resolves the chain and the ledger
 // takes exactly the numbers that were priced — screen and engine agree.
 export function applyOption(run, option) {
@@ -97,8 +128,9 @@ export function applyOption(run, option) {
     const tile = r.tiles.find((t) => !t.spent);
     if (tile) tile.trap = true;
     run.log.push('You rig the ' + (tile ? tile.kind : 'tile') + ' as a trap. -' + s.cost + ' FALL.');
+    resolvePending(run, null); queuePending(run, option);
     run.turn++;
-    return run;
+    return finishTurn(run);
   }
   if (option.kind === 'sword') {
     const foe = r.foes.find((f) => f.id === option.foeId);
@@ -106,10 +138,14 @@ export function applyOption(run, option) {
     run.hero.hp -= option.youDamage;
     run.ledger.foes += option.foeDamage;
     run.log.push('Plain stroke: ' + option.price + '. No domino falls.');
+    resolvePending(run, null); queuePending(run, option);
     run.turn++;
     return finishTurn(run);
   }
-  const result = resolveChain(boardOf(run), { foeId: option.foeId });
+  const result = resolveChain(boardOf(run),
+    { foeId: option.foeId, gearSpend: option.gearSpend || null });
+  for (const id of result.gearSpent)
+    run.gearIds = run.gearIds.filter((g) => g !== id);
   r.foes = result.foes; r.tiles = result.tiles;
   run.hero.hp -= result.youDamage;
   run.mina.hp -= result.minaDamage;
@@ -124,8 +160,10 @@ export function applyOption(run, option) {
     if (w.includes('gate') || w.includes('bridge')) run.openedRoads.push(run.region);
   }
   run.log.push(result.links.length + '-link chain: foe-' + result.foeDamage +
-    ' you-' + result.youDamage + ' bank+' + result.bank + '. ' +
-    (result.worldChanges[0] || ''));
+    ' you-' + result.youDamage + ' mina-' + result.minaDamage +
+    ' bank+' + result.bank + '. ' + (result.worldChanges[0] || '') +
+    (result.gearSpent.length ? ' Gear spent: ' + result.gearSpent.join(', ') + '.' : ''));
+  resolvePending(run, option.foeId); queuePending(run, option);
   run.turn++;
   return finishTurn(run);
 }
@@ -173,6 +211,7 @@ export function moveHero(run, dx, dy) {
     run.log.push('Back through region ' + run.region + ' — the pass has changed: ' +
       (run.sealedRoads.length ? 'old road sealed, new road open.' : 'your chains still show.'));
   }
+  resolvePending(run, null);
   // Foes shuffle toward @ or Mina by intent; a rigged trap fires on approach.
   for (const f of r.foes) {
     if (!f.alive) continue;
@@ -213,8 +252,10 @@ function placeFoe(region, i, kindId, x, y) {
     lynx: ['Red Lynx', 'L', 9, 2, 'circles toward Mina'],
     goat: ['Scree Goat', 'g', 6, 1, 'kicks loose stone at Mina'] };
   const k = kinds[kindId];
+  const kind = foeById(kindId);
   region.foes[i] = { ...base, kind: kindId, name: k[0], glyph: k[1], hp: k[2],
-    maxHp: k[2], weight: k[3], intent: k[4], x, y, alive: true };
+    maxHp: k[2], weight: k[3], intent: k[4], now: kind.now, then: kind.then,
+    thenEffect: kind.thenEffect, x, y, alive: true };
 }
 function placeTile(region, i, kind, x, y) {
   region.tiles[i] = { kind, x, y, spent: false };
@@ -249,8 +290,10 @@ export function sceneRun(sceneName) {
     placeTile(r, 2, 'bell', 19, 8);  placeTile(r, 3, 'ice', 22, 8);
     placeTile(r, 4, 'rope', 28, 9);  placeTile(r, 5, 'oil', 11, 11);
     placeFoe(r, 0, 'bear', 13, 8); placeFoe(r, 1, 'wolf', 16, 8); placeFoe(r, 2, 'lynx', 19, 8);
+    const ibex = foeById('ibex');
     r.foes.push({ id: 'foe-9-ibex', kind: 'ibex', name: 'Old Ibex', glyph: 'I', hp: 12,
-      maxHp: 12, weight: 3, intent: 'holds the gate, unmoving', x: 22, y: 8, alive: true });
+      maxHp: 12, weight: 3, intent: ibex.intent, now: ibex.now, then: ibex.then,
+      thenEffect: ibex.thenEffect, x: 22, y: 8, alive: true });
   } else if (sceneName === 'return') {
     run.returned = true;
     run.sealedRoads = [5, 6]; run.openedRoads = [5, 7];
