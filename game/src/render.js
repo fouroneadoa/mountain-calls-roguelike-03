@@ -228,9 +228,12 @@ function drawEncounterPanel(ctx, run) {
   }
   text(ctx, 'MINA, your guide · ' + run.mina.hp + '/' + run.mina.maxHp + 'hp — @ shields her',
     x + 16, oy + 14, 14.5, TEAL, 800);
-  wrap(ctx, 'Gear: ' + gearNames(run.gearIds).join(' · ') + ' — gates danger. ' +
-    'FALL bank ' + run.bank + ': trap 4, rescue Mina 6.',
-    x + 16, oy + 36, w - 32, 13.5, INK, 600, 18);
+  const gearLine = 'Gear: ' + gearNames(run.gearIds).join(' · ') + ' — gates danger. ' +
+    'FALL bank ' + run.bank + ': trap 4, rescue Mina 6.';
+  // A long gear list wraps to a third line that spills past the panel's
+  // bottom edge; step the size down so it always fits in two lines.
+  const gearSize = gearLine.length > 100 ? 12 : 13.5;
+  wrap(ctx, gearLine, x + 16, oy + 36, w - 32, gearSize, INK, 600, gearSize + 4.5);
 }
 
 // Return scene side panel: before -> after, the pass rewritten by your chains.
@@ -271,7 +274,7 @@ function drawTrophyPanel(ctx, run) {
   text(ctx, 'RUN COMPLETE', x + w / 2, y + 42, 24, RED, 800, 'center');
   text(ctx, String(L.total), x + w / 2, y + 128, 92, INK, 800, 'center');
   text(ctx, 'QUEST ' + L.quest + ' · FOES ' + L.foes + ' · CHAIN ' + L.chain +
-    ' · GEAR ' + L.gear + ' · FALL ' + L.fall, x + w / 2, y + 160, 15, RED, 800, 'center');
+    ' · GEAR ' + L.gear + ' · FALL ' + L.fall, x + w / 2, y + 160, 13, RED, 800, 'center');
   wrap(ctx, run.outcome, x + 24, y + 190, w - 48, 15, INK, 600, 20);
   text(ctx, 'CHAIN LOG · ' + L.links + ' LINKS FELL IN ORDER', x + 16, y + 238, 15, INK, 800);
   let n = 0;
